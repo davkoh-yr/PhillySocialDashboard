@@ -474,6 +474,7 @@ function renderLegend(breaks, ramp) {
 
 function renderWatchlist(rows) {
   const watchlist = document.getElementById("watchlist");
+  if (!watchlist) return;
   if (rows.length === 0) {
     watchlist.textContent = "No geographies available after current filters.";
     return;
@@ -627,7 +628,7 @@ function renderDetail() {
     return;
   }
 
-  title.textContent = `${row.name} (${state.geoMode === "tract" ? `GEOID ${row.geoid}` : `District ${row.geoid}`})`;
+  title.textContent = row.name;
 
   const overallCard =
     state.analysisMode === "trend"

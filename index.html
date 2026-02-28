@@ -13,83 +13,82 @@
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
   >
-  <link rel="stylesheet" href="styles.css?v=20260226a">
+  <link rel="stylesheet" href="styles.css?v=20260228j">
 </head>
 <body>
   <header class="hero">
+    <a class="city-logo" href="https://www.phila.gov/" target="_blank" rel="noreferrer" aria-label="City of Philadelphia">
+      <img src="https://standards.phila.gov/img/logo/city-of-philadelphia.png" alt="City of Philadelphia logo">
+    </a>
     <div>
       <h1>Philadelphia Social Indicators Dashboard</h1>
       <p class="intro">Interactive Philadelphia Social Indicators Dashboard for Census Tracts and Planning Districts, showing employment, education, housing, and health conditions with sortable rankings, map exploration, policy weighting, and multi-year trend analysis.</p>
     </div>
-    <div class="meta-card">
-      <p><strong>Geography:</strong> <span id="geoLabel">Census Tracts</span> (Philadelphia County)</p>
-      <p><strong>Data Year:</strong> <span id="dataYear">Loading...</span></p>
-      <p><strong>Tracts Loaded:</strong> <span id="tractCount">-</span></p>
-    </div>
   </header>
 
   <main class="layout">
-    <section class="panel controls">
-      <h2>Policy Weights</h2>
-      <p class="subtle">Adjust domain influence on the overall welfare score.</p>
-      <div class="sliders" id="sliders"></div>
-
-      <label for="geographyMode">Geography</label>
-      <select id="geographyMode">
-        <option value="tract">Census Tracts</option>
-        <option value="district">Planning Districts</option>
-      </select>
-
-      <label for="analysisMode">Analysis Mode</label>
-      <select id="analysisMode">
-        <option value="snapshot">Snapshot (selected year)</option>
-        <option value="trend">Trend (change from earliest to latest year)</option>
-      </select>
-
-      <label for="yearSelect">Snapshot Year</label>
-      <select id="yearSelect"></select>
-
-      <label for="viewMetric">Map View</label>
-      <select id="viewMetric">
-        <option value="overall">Overall Welfare Score</option>
-        <option value="employment">Employment Score</option>
-        <option value="education">Education Score</option>
-        <option value="housing">Housing Score</option>
-        <option value="health">Health Score</option>
-      </select>
-
-      <label for="fillOpacity">Map Fill Transparency (<span id="opacityValue">22</span>% transparent)</label>
-      <input id="fillOpacity" type="range" min="20" max="95" value="22">
-
-      <h3 class="controls-head">Data Quality Filters</h3>
-      <label class="checkline" for="excludeZeroPopulation">
-        <input id="excludeZeroPopulation" type="checkbox" checked>
-        Exclude zero-population/special tracts
-      </label>
-      <label for="minPopulation">Minimum population</label>
-      <input id="minPopulation" type="number" min="0" step="50" value="200">
-      <label for="minRenters">Minimum renter households</label>
-      <input id="minRenters" type="number" min="0" step="25" value="100">
-      <p id="filterSummary" class="subtle"></p>
-
-      <div class="legend" id="legend"></div>
-      <div class="watchlist" id="watchlist"></div>
-    </section>
-
     <section class="panel map-wrap">
-      <h2>Tract Map</h2>
+      <h2 id="mapTitle">Area Map</h2>
+      <div class="map-toolbar">
+        <div class="map-control">
+          <label for="geographyMode">Area (Level of Analysis)</label>
+          <select id="geographyMode">
+            <option value="tract">Census Tracts</option>
+            <option value="district">Planning Districts</option>
+          </select>
+        </div>
+        <div class="map-control">
+          <label for="analysisMode">Analysis Mode</label>
+          <select id="analysisMode">
+            <option value="snapshot">Snapshot (selected year)</option>
+            <option value="trend">Trend (change from earliest to latest year)</option>
+          </select>
+        </div>
+        <div class="map-control">
+          <label for="yearSelect">Snapshot Year</label>
+          <select id="yearSelect"></select>
+        </div>
+        <div class="map-control">
+          <label for="viewMetric">Metric</label>
+          <select id="viewMetric">
+            <option value="overall">Overall Welfare Score</option>
+            <option value="employment">Employment Score</option>
+            <option value="education">Education Score</option>
+            <option value="housing">Housing Score</option>
+            <option value="health">Health Score</option>
+            <option value="poverty">Poverty Score</option>
+          </select>
+        </div>
+      </div>
+      <div class="map-secondary">
+        <div class="map-control">
+          <label for="fillOpacity">Map Fill Transparency (<span id="opacityValue">22</span>% transparent)</label>
+          <input id="fillOpacity" type="range" min="20" max="95" value="22">
+        </div>
+        <div class="watchlist" id="watchlist"></div>
+      </div>
+      <div class="legend map-legend" id="legend"></div>
       <div id="map" aria-label="Philadelphia census tract map"></div>
+      <p id="mapExclusionNote" class="subtle map-note"></p>
     </section>
 
     <section class="panel detail">
-      <h2>Tract Detail</h2>
+      <h2>Area Detail</h2>
       <p id="detailTitle">Select a tract on the map or table.</p>
-      <h3 class="detail-subhead">Welfare Metrics</h3>
-      <div id="detailMetrics" class="metrics"></div>
-      <h3 class="detail-subhead">Trend</h3>
-      <div id="detailTrend" class="trend-wrap"></div>
-      <h3 class="detail-subhead">Demographics</h3>
-      <div id="detailDemographics" class="metrics"></div>
+      <div class="detail-tabs" role="tablist" aria-label="Detail sections">
+        <button type="button" class="detail-tab active" data-detail-tab="metrics">Metrics</button>
+        <button type="button" class="detail-tab" data-detail-tab="trend">Trend</button>
+        <button type="button" class="detail-tab" data-detail-tab="demographics">Demographics</button>
+      </div>
+      <div id="detailPane-metrics" class="detail-pane active">
+        <div id="detailMetrics" class="metrics"></div>
+      </div>
+      <div id="detailPane-trend" class="detail-pane">
+        <div id="detailTrend" class="trend-wrap"></div>
+      </div>
+      <div id="detailPane-demographics" class="detail-pane">
+        <div id="detailDemographics" class="metrics"></div>
+      </div>
       <div class="method-box">
         <h3>Metric Definitions</h3>
         <ul>
@@ -97,8 +96,35 @@
           <li>Education: percent of adults age 25 and older without a bachelor's degree or higher.</li>
           <li>Housing: percent of renter households spending at least half of household income on rent.</li>
           <li>Health: percent of people without health insurance coverage.</li>
+          <li>Poverty: percent of people living below the poverty level.</li>
         </ul>
+        <p class="subtle">Score computation: each domain score is calculated as 100 minus the underlying percent (so higher score means better conditions). The overall score is a weighted average of domain scores based on the slider weights.</p>
       </div>
+    </section>
+
+    <section class="panel controls">
+      <h2>Policy Parameters Setup</h2>
+
+      <details class="control-group" open>
+        <summary>Welfare Score Computation</summary>
+        <p class="subtle">Each slider sets how much that domain contributes to the overall welfare score. Higher weights increase that domain's influence in rankings and map scores.</p>
+        <div class="sliders" id="sliders"></div>
+      </details>
+
+      <details class="control-group" open>
+        <summary>Coverage Filters</summary>
+        <p class="subtle">Use these filters to include only areas with enough residents and renter households for more stable comparisons.</p>
+        <label class="checkline" for="excludeZeroPopulation">
+          <input id="excludeZeroPopulation" type="checkbox" checked>
+          Exclude non-residential/special areas
+        </label>
+        <p class="subtle">Special areas are non-residential or special-use geographies where resident-based indicators may be limited or not meaningful.</p>
+        <label for="minPopulation">Minimum population count</label>
+        <input id="minPopulation" type="number" min="0" step="50" value="200">
+        <label for="minRenters">Minimum renter-household count</label>
+        <input id="minRenters" type="number" min="0" step="25" value="100">
+        <p id="filterSummary" class="subtle"></p>
+      </details>
     </section>
 
     <section class="panel rankings">
@@ -118,6 +144,7 @@
               <th><button type="button" class="sort-btn" data-sort-key="educationScore">Education</button></th>
               <th><button type="button" class="sort-btn" data-sort-key="housingScore">Housing</button></th>
               <th><button type="button" class="sort-btn" data-sort-key="healthScore">Health</button></th>
+              <th><button type="button" class="sort-btn" data-sort-key="povertyScore">Poverty</button></th>
             </tr>
           </thead>
           <tbody id="rankingBody"></tbody>
@@ -140,6 +167,6 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
-  <script src="script.js?v=20260226a"></script>
+  <script src="script.js?v=20260228j"></script>
 </body>
 </html>

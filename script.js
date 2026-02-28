@@ -3,9 +3,10 @@ const CONFIG = {
     "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Census_Tracts_2020/FeatureServer/0/query?where=1%3D1&outFields=GEOID,TRACTCE,NAME&returnGeometry=true&outSR=4326&f=geojson",
   districtGeoJsonUrl:
     "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Planning_Districts/FeatureServer/0/query?where=1%3D1&outFields=dist_name,abbrev&returnGeometry=true&outSR=4326&f=geojson",
-  acsProfileVars: ["NAME", "DP03_0009PE", "DP03_0099PE", "DP05_0001E"],
+  acsProfileVars: ["NAME", "DP03_0009PE", "DP03_0099PE", "DP03_0119PE", "DP05_0001E"],
   acsEducationVars: ["NAME", "B15003_001E", "B15003_022E", "B15003_023E", "B15003_024E", "B15003_025E"],
   acsHousingVars: ["NAME", "B25070_001E", "B25070_010E", "B25070_011E"],
+  acsIncomeVars: ["NAME", "B19013_001E"],
   yearsToTry: [2024, 2023, 2022],
   stateFips: "42",
   countyFips: "101",
@@ -18,7 +19,7 @@ const state = {
   activeYear: null,
   yearsLoaded: [],
   trendWindow: null,
-  domainWeights: { employment: 25, education: 25, housing: 25, health: 25 },
+  domainWeights: { employment: 20, education: 20, housing: 20, health: 20, poverty: 20 },
   filters: { excludeZeroPopulation: true, minPopulation: 200, minRenters: 100 },
   sort: { key: "overall", direction: "desc" },
   fillOpacity: 0.78,
@@ -36,10 +37,11 @@ const state = {
 
 const domainMeta = {
   overall: { label: "Overall Welfare", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
-  employment: { label: "Employment", colorRamp: ["#831843", "#9d174d", "#be4b6f", "#38a169", "#166534"] },
-  education: { label: "Education", colorRamp: ["#7c2d12", "#b45309", "#d8b04c", "#4b8e5d", "#1c5d3c"] },
-  housing: { label: "Housing", colorRamp: ["#7f1d1d", "#b45309", "#d4a04c", "#63a46c", "#166534"] },
-  health: { label: "Health", colorRamp: ["#581c87", "#7e22ce", "#9878cf", "#3b82f6", "#0e7490"] },
+  employment: { label: "Employment", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
+  education: { label: "Education", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
+  housing: { label: "Housing", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
+  health: { label: "Health", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
+  poverty: { label: "Poverty", colorRamp: ["#7f1d1d", "#b45309", "#d1a440", "#7ba36e", "#1f6f57"] },
 };
 
 const trendSeriesMeta = [
@@ -48,6 +50,7 @@ const trendSeriesMeta = [
   { key: "educationScore", label: "Education", color: "#b45309" },
   { key: "housingScore", label: "Housing", color: "#166534" },
   { key: "healthScore", label: "Health", color: "#0e7490" },
+  { key: "povertyScore", label: "Poverty", color: "#a53c32" },
 ];
 
 async function fetchJson(url) {
@@ -74,13 +77,15 @@ async function fetchAcsYear(year) {
   const profileUrl = `https://api.census.gov/data/${year}/acs/acs5/profile?get=${CONFIG.acsProfileVars.join(",")}&${common}`;
   const educationUrl = `https://api.census.gov/data/${year}/acs/acs5?get=${CONFIG.acsEducationVars.join(",")}&${common}`;
   const housingUrl = `https://api.census.gov/data/${year}/acs/acs5?get=${CONFIG.acsHousingVars.join(",")}&${common}`;
+  const incomeUrl = `https://api.census.gov/data/${year}/acs/acs5?get=${CONFIG.acsIncomeVars.join(",")}&${common}`;
 
-  const [profile, education, housing] = await Promise.all([
+  const [profile, education, housing, income] = await Promise.all([
     fetchJson(profileUrl),
     fetchJson(educationUrl),
     fetchJson(housingUrl),
+    fetchJson(incomeUrl),
   ]);
-  return { year, profile, education, housing };
+  return { year, profile, education, housing, income };
 }
 
 async function fetchAvailableAcsYears() {
@@ -98,10 +103,18 @@ async function fetchAvailableAcsYears() {
   return out.sort((a, b) => b.year - a.year);
 }
 
-function parseTractRows(profileData, educationData, housingData) {
+function parseTractRows(profileData, educationData, housingData, incomeData) {
   const profileHeader = profileData[0];
   const educationHeader = educationData[0];
   const housingHeader = housingData[0];
+  const incomeHeader = incomeData[0];
+
+  const incomeMap = new Map();
+  for (const row of incomeData.slice(1)) {
+    const obj = Object.fromEntries(incomeHeader.map((key, i) => [key, row[i]]));
+    const id = `${obj.state}${obj.county}${obj.tract}`;
+    incomeMap.set(id, numberOrNull(obj.B19013_001E));
+  }
 
   const educationMap = new Map();
   for (const row of educationData.slice(1)) {
@@ -142,6 +155,8 @@ function parseTractRows(profileData, educationData, housingData) {
       employmentRaw: numberOrNull(obj.DP03_0009PE),
       educationRaw: edu.educationRaw,
       healthRaw: numberOrNull(obj.DP03_0099PE),
+      povertyRaw: numberOrNull(obj.DP03_0119PE),
+      medianIncome: incomeMap.get(id) ?? null,
     });
   }
 
@@ -279,6 +294,8 @@ function rollupToDistricts(tractRows) {
     const educationRaw = weightedAverage(rows.map((r) => ({ value: r.educationRaw, weight: r.age25Plus })));
     const housingRaw = weightedAverage(rows.map((r) => ({ value: r.housingRaw, weight: r.totalRenters })));
     const healthRaw = weightedAverage(rows.map((r) => ({ value: r.healthRaw, weight: r.population })));
+    const povertyRaw = weightedAverage(rows.map((r) => ({ value: r.povertyRaw, weight: r.population })));
+    const medianIncome = weightedAverage(rows.map((r) => ({ value: r.medianIncome, weight: r.population })));
 
     out.push({
       id,
@@ -292,6 +309,8 @@ function rollupToDistricts(tractRows) {
       educationRaw,
       housingRaw,
       healthRaw,
+      povertyRaw,
+      medianIncome,
     });
   }
 
@@ -308,7 +327,7 @@ function scoreFromBadPercent(v) {
 }
 
 function withScores(rows) {
-  const { employment, education, housing, health } = state.domainWeights;
+  const { employment, education, housing, health, poverty } = state.domainWeights;
 
   return rows
     .map((row) => {
@@ -316,18 +335,20 @@ function withScores(rows) {
       const educationScore = scoreFromBadPercent(row.educationRaw);
       const housingScore = scoreFromBadPercent(row.housingRaw);
       const healthScore = scoreFromBadPercent(row.healthRaw);
+      const povertyScore = scoreFromBadPercent(row.povertyRaw);
 
       const parts = [
         { s: employmentScore, w: employment },
         { s: educationScore, w: education },
         { s: housingScore, w: housing },
         { s: healthScore, w: health },
+        { s: povertyScore, w: poverty },
       ].filter((p) => p.s !== null);
 
       const denom = parts.reduce((sum, p) => sum + p.w, 0);
       const overall = denom === 0 ? null : parts.reduce((sum, p) => sum + p.s * p.w, 0) / denom;
 
-      return { ...row, employmentScore, educationScore, housingScore, healthScore, overall };
+      return { ...row, employmentScore, educationScore, housingScore, healthScore, povertyScore, overall };
     })
     .filter((row) => row.overall !== null)
     .sort((a, b) => b.overall - a.overall)
@@ -359,6 +380,10 @@ function buildTrendRows(latestRows, earliestRows) {
       latest.healthScore === null || early.healthScore === null
         ? null
         : latest.healthScore - early.healthScore;
+    const povertyScore =
+      latest.povertyScore === null || early.povertyScore === null
+        ? null
+        : latest.povertyScore - early.povertyScore;
     const overall =
       latest.overall === null || early.overall === null ? null : latest.overall - early.overall;
 
@@ -370,6 +395,7 @@ function buildTrendRows(latestRows, earliestRows) {
       educationScore,
       housingScore,
       healthScore,
+      povertyScore,
       overall,
       latestOverall: latest.overall,
       earliestOverall: early.overall,
@@ -408,6 +434,7 @@ function getMetricValue(row, metric) {
   if (metric === "education") return row.educationScore;
   if (metric === "housing") return row.housingScore;
   if (metric === "health") return row.healthScore;
+  if (metric === "poverty") return row.povertyScore;
   return null;
 }
 
@@ -472,9 +499,11 @@ function renderWatchlist(rows) {
 
 function renderFilterSummary() {
   const excluded = state.baseRows.length - state.rows.length;
+  const unit = state.geoMode === "tract" ? "tracts" : "areas";
   document.getElementById(
     "filterSummary"
-  ).textContent = `Included ${state.rows.length} ${state.geoMode === "tract" ? "tracts" : "districts"}, excluded ${excluded} by threshold filters.`;
+  ).textContent = `Included ${state.rows.length} ${state.geoMode === "tract" ? "tracts" : "districts"}; excluded ${excluded} by threshold filters.`;
+  document.getElementById("mapExclusionNote").textContent = `${excluded} ${unit} are currently excluded by threshold filters.`;
 }
 
 function compareRows(a, b, key, direction) {
@@ -543,6 +572,7 @@ function renderTable(rows) {
         <td>${fmtMetric(row.educationScore)}</td>
         <td>${fmtMetric(row.housingScore)}</td>
         <td>${fmtMetric(row.healthScore)}</td>
+        <td>${fmtMetric(row.povertyScore)}</td>
       </tr>`;
     })
     .join("");
@@ -555,10 +585,22 @@ function renderTable(rows) {
 function metricCard(title, rawValue, scoreValue, rawSuffix = "%", showScore = true) {
   const rawText = rawValue === null || !Number.isFinite(rawValue) ? "n/a" : `${rawValue.toFixed(1)}${rawSuffix}`;
   const scoreText = scoreValue === null || !Number.isFinite(scoreValue) ? "n/a" : fmtMetric(scoreValue);
+  const meterValue =
+    showScore && state.analysisMode === "snapshot" && scoreValue !== null && Number.isFinite(scoreValue)
+      ? Math.max(0, Math.min(100, scoreValue))
+      : null;
   return `<article class="metric">
     <h4>${title}</h4>
+    ${
+      showScore
+        ? `<div class="metric-score-row">
+            <span class="metric-score">${scoreText}</span>
+            <span class="metric-score-label">${state.analysisMode === "trend" ? "Change in score" : "Score"}</span>
+          </div>`
+        : ""
+    }
+    ${meterValue === null ? "" : `<div class="metric-meter"><span style="width:${meterValue.toFixed(1)}%"></span></div>`}
     <p>Raw: ${rawText}</p>
-    ${showScore ? `<p>${state.analysisMode === "trend" ? "Change in score" : "Score (higher is better)"}: ${scoreText}</p>` : ""}
   </article>`;
 }
 
@@ -598,12 +640,14 @@ function renderDetail() {
     metricCard("Education (Age 25+ Without Bachelor's+)", row.educationRaw, row.educationScore),
     metricCard("Housing (Severe Rent Burden)", row.housingRaw, row.housingScore),
     metricCard("Health (Uninsured Rate)", row.healthRaw, row.healthScore),
+    metricCard("Poverty (Below Poverty Level)", row.povertyRaw, row.povertyScore),
   ].join("");
 
   demographics.innerHTML = [
     metricCard("Population", row.population, null, "", false),
     metricCard("Age 25+ Population", row.age25Plus, null, "", false),
     metricCard("Renter Households", row.totalRenters, null, "", false),
+    metricCard("Median Household Income (USD)", row.medianIncome, null, "", false),
   ].join("");
 
   renderDetailTrend(row.id, trend);
@@ -755,26 +799,14 @@ function setActiveLayer() {
 }
 
 function setHeaderInfo() {
-  document.getElementById("geoLabel").textContent =
-    state.geoMode === "tract" ? "Census Tracts" : "Planning Districts";
-
-  const dataYear = document.getElementById("dataYear");
-  if (state.analysisMode === "snapshot") {
-    dataYear.textContent = `${state.activeYear}`;
-  } else {
-    const [latest, earliest] = state.trendWindow;
-    dataYear.textContent = `${earliest} to ${latest} trend`;
-  }
-
-  document.getElementById("tractCount").textContent = `${state.rows.length} of ${state.baseRows.length}`;
-  document.getElementById(
-    "sourceStamp"
-  ).textContent = `Loaded ${new Date(state.lastUpdatedISO).toLocaleString()} from ACS years ${state.yearsLoaded.join(
-    ", "
-  )} and OpenDataPhilly boundaries.`;
+  document.getElementById("sourceStamp").textContent = `Loaded ${new Date(
+    state.lastUpdatedISO
+  ).toLocaleString()} from ACS years ${state.yearsLoaded.join(", ")} and OpenDataPhilly boundaries.`;
 
   document.getElementById("rankingTitle").textContent =
     state.geoMode === "tract" ? "Ranked Tracts" : "Ranked Planning Districts";
+  document.getElementById("mapTitle").textContent =
+    state.geoMode === "tract" ? "Tract Map" : "Planning District Map";
 }
 
 function recomputeState() {
@@ -802,6 +834,7 @@ function initSliders() {
     { key: "education", label: "Education" },
     { key: "housing", label: "Housing" },
     { key: "health", label: "Health" },
+    { key: "poverty", label: "Poverty" },
   ];
 
   sliders.innerHTML = defs
@@ -892,6 +925,18 @@ function initTableSorting() {
   renderSortState();
 }
 
+function initDetailTabs() {
+  document.querySelectorAll(".detail-tab").forEach((button) => {
+    button.addEventListener("click", () => {
+      const tab = button.dataset.detailTab;
+      document.querySelectorAll(".detail-tab").forEach((b) => b.classList.toggle("active", b === button));
+      document.querySelectorAll(".detail-pane").forEach((pane) => {
+        pane.classList.toggle("active", pane.id === `detailPane-${tab}`);
+      });
+    });
+  });
+}
+
 function makeGeoLayer(mode, geojson) {
   return L.geoJSON(geojson, {
     style: {
@@ -941,7 +986,7 @@ function prepareData(acsBundles) {
   const tractIdSet = new Set(state.geojsonByGeo.tract.features.map((f) => f.properties.GEOID));
 
   for (const bundle of acsBundles) {
-    const tractRowsRaw = parseTractRows(bundle.profile, bundle.education, bundle.housing);
+    const tractRowsRaw = parseTractRows(bundle.profile, bundle.education, bundle.housing, bundle.income);
     const tractInGeometry = tractRowsRaw.filter((r) => tractIdSet.has(r.id));
     state.dataByGeoYear.tract.set(bundle.year, tractInGeometry);
     state.dataByGeoYear.district.set(bundle.year, rollupToDistricts(tractInGeometry));
@@ -952,6 +997,7 @@ async function boot() {
   initSliders();
   initControls();
   initTableSorting();
+  initDetailTabs();
 
   const [tractGeojson, districtGeojson, acsBundles] = await Promise.all([
     fetchJson(CONFIG.tractGeoJsonUrl),
